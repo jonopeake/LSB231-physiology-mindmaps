@@ -1,0 +1,550 @@
+<!doctype html>
+<html lang="en-AU">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="icon" href="data:,">
+<title>What sets the resting membrane potential?</title>
+<style>
+  :root {
+    color-scheme: light;
+    --paper: #f5f3eb;
+    --card: #fffdf7;
+    --ink: #173b32;
+    --muted: #4c6158;
+    --line: #ccd5c7;
+    --green: #235b47;
+    --sodium: #1b6381;
+    --potassium: #944b1f;
+    font: 16px/1.5 system-ui, sans-serif;
+    background: var(--paper);
+    color: var(--ink);
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; }
+  main { width: min(100% - 36px, 1040px); margin: 0 auto; padding: 34px 0 48px; }
+  header { border-top: 3px solid var(--green); padding-top: 20px; margin-bottom: 24px; }
+  h1, h2, p { margin: 0; }
+  h1 { max-width: 800px; font: 500 clamp(2.35rem, 5.8vw, 4.5rem)/.99 Georgia, serif; letter-spacing: -.05em; text-wrap: balance; }
+  header p { margin-top: 14px; max-width: 66ch; color: var(--muted); }
+  h2 { font-size: 1.16rem; line-height: 1.25; }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 16px; padding: 20px; }
+  .controls { margin-bottom: 14px; }
+  .control-head, .scale-labels, .current-row, .buttons {
+    display: flex; justify-content: space-between; align-items: center; gap: 12px;
+  }
+  .control-head label, .current-row strong { font-weight: 700; }
+  .level { background: #e4eee4; border-radius: 7px; padding: 3px 9px; font-weight: 700; white-space: nowrap; }
+  .help, .scale-labels, .caption { color: var(--muted); font-size: .875rem; }
+  .help { margin-top: 4px; }
+  input[type=range] { width: 100%; height: 28px; margin: 8px 0 0; accent-color: var(--green); cursor: pointer; }
+  .scale-labels { line-height: 1.25; }
+  .scale-labels span:last-child { text-align: right; }
+  .buttons { justify-content: flex-start; flex-wrap: wrap; margin-top: 17px; }
+  button { font: inherit; font-weight: 650; padding: 8px 13px; min-height: 42px; border: 1px solid var(--green); border-radius: 8px; background: var(--card); color: var(--green); cursor: pointer; }
+  button.primary { background: var(--green); color: white; }
+  button:hover:not(:disabled) { box-shadow: inset 0 0 0 2px currentColor; }
+  button:disabled { background: #eeefe7; border-color: #cdd4c8; color: #53645a; cursor: default; }
+  :focus-visible { outline: 3px solid #a45a19; outline-offset: 3px; }
+  .readouts { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+  .experiment-view { display: grid; gap: 14px; }
+  .cell { margin: 0; }
+  .cell-heading { display: flex; align-items: center; justify-content: space-between; gap: 8px 16px; flex-wrap: wrap; }
+  .cell-heading button { font-size: .85rem; min-height: 40px; }
+  .cell-heading button[aria-pressed="true"] { background: #e4eee4; }
+  .cell-scene {
+    --membrane-depth: 48px;
+    position: relative;
+    isolation: isolate;
+    height: 300px;
+    overflow: hidden;
+    margin-top: 12px;
+    border: 1px solid #c5d5c8;
+    border-radius: 12px;
+    background: #eff5ed;
+  }
+  .cell-interior {
+    position: absolute;
+    inset: 50% 0 0;
+    background: radial-gradient(ellipse at 60% 90%, #eaf3df 5%, #d4e8d0 90%);
+  }
+  .bilayer {
+    position: absolute;
+    top: 50%;
+    inset-inline: 0;
+    height: var(--membrane-depth);
+    transform: translateY(-50%);
+    border-block: 1px solid #9ca579;
+    background:
+      radial-gradient(circle at 8px 7px, #c9d1a6 0 3px, #788559 3.3px 4.4px, transparent 4.8px) left top / 16px 13px repeat-x,
+      radial-gradient(circle at 8px 6px, #d1d7ae 0 3px, #788559 3.3px 4.4px, transparent 4.8px) left bottom / 16px 13px repeat-x,
+      repeating-linear-gradient(90deg, transparent 0 5px, #a5a970 5px 7px, transparent 7px 9px, #a5a970 9px 11px, transparent 11px 16px) left top 6px / 16px 14px repeat-x,
+      repeating-linear-gradient(90deg, transparent 0 5px, #a5a970 5px 7px, transparent 7px 9px, #a5a970 9px 11px, transparent 11px 16px) left bottom 6px / 16px 14px repeat-x,
+      linear-gradient(#e1e3c5, #ebe6c9 50%, #dce2bc);
+  }
+  .compartment {
+    position: absolute;
+    left: 13px;
+    color: #355747;
+    font-size: .8rem;
+    font-weight: 650;
+  }
+  .extracellular { top: 11px; }
+  .intracellular { bottom: 11px; }
+  .ion-lane {
+    --ion-colour: var(--sodium);
+    --ion-bg: #e2f2f8;
+    --origin: 56px;
+    --destination: 243px;
+    position: absolute;
+    inset-block: 0;
+    left: 33%;
+    width: 0;
+    color: var(--ion-colour);
+  }
+  .k-lane {
+    --ion-colour: var(--potassium);
+    --ion-bg: #f9eadb;
+    --origin: 243px;
+    --destination: 56px;
+    left: 73%;
+  }
+  .channel-name {
+    position: absolute;
+    top: 38px;
+    left: 0;
+    transform: translateX(-50%);
+    font-size: .83rem;
+    font-weight: 750;
+    white-space: nowrap;
+  }
+  .flow-guide {
+    position: absolute;
+    top: 77px;
+    bottom: 68px;
+    left: 0;
+    border-left: 1px dashed currentColor;
+    opacity: .36;
+  }
+  .pore {
+    position: absolute;
+    top: 50%;
+    left: 0;
+    width: 58px;
+    height: calc(var(--membrane-depth) + 12px);
+    transform: translate(-50%, -50%);
+    background: var(--ion-bg);
+    border-radius: 14px;
+    box-shadow: 0 2px 4px #173b3226;
+  }
+  .pore::before, .pore::after {
+    content: "";
+    position: absolute;
+    inset-block: -1px;
+    width: 14px;
+    border: 1px solid var(--ion-colour);
+    border-radius: 12px;
+    background: linear-gradient(90deg, var(--ion-colour), var(--ion-bg) 180%);
+  }
+  .pore::before { left: -1px; }
+  .pore::after { right: -1px; transform: scaleX(-1); }
+  .flow-direction {
+    position: absolute;
+    top: 50%;
+    left: 38px;
+    transform: translateY(-50%);
+    font: 750 1.5rem/1 system-ui, sans-serif;
+    background: var(--ion-bg);
+    border-radius: 5px;
+    padding: 2px 4px 4px;
+  }
+  .ion {
+    position: absolute;
+    top: 0;
+    left: 0;
+    z-index: 1;
+    display: grid;
+    place-items: center;
+    width: 29px;
+    height: 29px;
+    border: 1px solid currentColor;
+    border-radius: 50%;
+    background: var(--ion-bg);
+    box-shadow: 0 1px 3px #173b3226;
+    font-size: .67rem;
+    font-weight: 750;
+    animation: ion-transit 3.45s linear var(--offset, 0s) infinite;
+  }
+  .ion:nth-of-type(2) { --offset: -1.15s; }
+  .ion:nth-of-type(3) { --offset: -2.3s; }
+  @keyframes ion-transit {
+    0% { transform: translate(-50%, var(--origin)); opacity: 0; }
+    10%, 90% { opacity: 1; }
+    100% { transform: translate(-50%, var(--destination)); opacity: 0; }
+  }
+  .cell-scene[data-paused] .ion { animation-play-state: paused; }
+  @media (prefers-reduced-motion: reduce) {
+    .ion { visibility: hidden; animation-play-state: paused; }
+    .cell-heading button { display: none; }
+  }
+  .voltage-readout { color: var(--ink); font: 500 clamp(3.55rem, 7vw, 5.3rem)/1 Georgia, serif; letter-spacing: -.07em; margin: 14px 0 20px; font-variant-numeric: lining-nums tabular-nums; }
+  .voltage-readout span { font: 600 1.3rem/1 system-ui, sans-serif; letter-spacing: 0; color: var(--muted); }
+  .axis { height: 4px; background: #c8d7cc; position: relative; margin: 0 4px 10px; border-radius: 4px; }
+  .axis::before, .axis::after { content: ""; position: absolute; width: 2px; height: 10px; top: -3px; background: #617f72; }
+  .axis::after { right: 0; }
+  .axis i { position: absolute; top: 50%; width: 14px; height: 14px; border-radius: 50%; background: var(--green); border: 2px solid var(--card); box-shadow: 0 0 0 1px var(--green); transform: translate(-50%, -50%); }
+  .axis-values { display: flex; justify-content: space-between; gap: 10px; font-size: .84rem; color: var(--muted); line-height: 1.35; }
+  .axis-values span:last-child { text-align: right; }
+  .axis-values b { font-size: .95rem; color: var(--ink); }
+  .caption { margin-top: 11px; }
+  .current { margin-top: 14px; }
+  .current-row { font-size: .9rem; align-items: baseline; flex-wrap: wrap; gap: 0 12px; }
+  .current-row span { font-variant-numeric: tabular-nums; }
+  .track { height: 12px; margin-top: 5px; background: #e8ece4; border-radius: 3px; position: relative; }
+  .arrow { height: 100%; position: absolute; left: 0; background: var(--potassium); clip-path: polygon(0 25%, calc(100% - 7px) 25%, calc(100% - 7px) 0, 100% 50%, calc(100% - 7px) 100%, calc(100% - 7px) 75%, 0 75%); }
+  .sodium .arrow { transform: scaleX(-1); background: var(--sodium); }
+  .sodium strong { color: var(--sodium); }
+  .potassium strong { color: var(--potassium); }
+  .net { margin-top: 14px; padding-top: 9px; border-top: 1px solid var(--line); font-size: .9rem; font-weight: 700; min-height: 2.4em; }
+  .observation { margin-top: 14px; padding: 16px 20px; background: #e4eee4; border-left: 4px solid var(--green); border-radius: 5px 12px 12px 5px; min-height: 96px; }
+  .observation p { margin-top: 4px; color: #324f42; }
+  .comparison { margin-top: 14px; }
+  .comparison h2 { margin-bottom: 7px; }
+  .comparison table { width: 100%; border-collapse: collapse; text-align: left; font-size: .88rem; font-variant-numeric: tabular-nums; }
+  .comparison th, .comparison td { padding: 9px 8px; border-bottom: 1px solid var(--line); }
+  .comparison tr:last-child > * { border-bottom: 0; }
+  .comparison thead { color: var(--muted); }
+  .comparison th:first-child { padding-left: 0; }
+  .comparison td:last-child, .comparison th:last-child { padding-right: 0; }
+  .comparison th:not(:first-child), .comparison td { text-align: right; }
+  .comparison [data-result] { white-space: nowrap; }
+  .comparison small { display: block; font-size: .78rem; font-weight: 500; }
+  details { margin-top: 18px; }
+  summary { width: fit-content; font-weight: 700; cursor: pointer; }
+  details p { margin-top: 9px; max-width: 78ch; color: var(--muted); }
+  a { color: var(--green); }
+  @media (min-width: 900px) {
+    .experiment-view { grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr); }
+    .readouts { grid-template-columns: 1fr; }
+    .voltage-readout { margin: 9px 0 16px; font-size: 4rem; }
+  }
+  @media (max-width: 640px) {
+    main { padding-top: 22px; }
+    header { padding-top: 15px; margin-bottom: 18px; }
+    .readouts { grid-template-columns: 1fr; }
+    .comparison th, .comparison td { padding-inline: 4px; }
+    .comparison table { font-size: .78rem; }
+    .card { padding: 16px; }
+  }
+  @media (max-width: 400px) {
+    .na-lane { left: 28%; }
+    .k-lane { left: 68%; }
+    .flow-direction { left: 33px; }
+  }
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <h1>What sets the resting membrane potential?</h1>
+    <p>Start at −70 mV. Predict what will happen when you open more sodium leak channels. Change the sodium leak, compare the currents immediately, then play the voltage response. Reset and predict what fewer open channels will do.</p>
+  </header>
+
+  <section class="card controls" aria-label="Sodium leak experiment">
+    <div class="control-head">
+      <label for="leak">Sodium leak conductance</label>
+      <span id="level" class="level" aria-hidden="true">1.00× baseline</span>
+    </div>
+    <p id="leak-help" class="help">Change how many sodium leak channels are open. Potassium conductance stays fixed.</p>
+    <input id="leak" type="range" min="0.5" max="1.5" step="0.05" value="1" aria-describedby="leak-help" aria-valuetext="1.00 times baseline">
+    <div class="scale-labels" aria-hidden="true"><span>0.50× · Fewer open</span><span>1.50× · More open</span></div>
+    <div class="buttons">
+      <button class="primary" id="play" disabled>Play voltage response</button>
+      <button id="steady" disabled>Show steady state</button>
+      <button id="reset">Reset to baseline</button>
+    </div>
+  </section>
+
+  <div class="experiment-view">
+  <figure class="card cell" aria-labelledby="cell-heading">
+    <div class="cell-heading">
+      <h2 id="cell-heading">Across the cell membrane</h2>
+      <button id="pause-ions" type="button" aria-pressed="false" aria-controls="cell-scene">Pause ion motion</button>
+    </div>
+    <div id="cell-scene" class="cell-scene" aria-hidden="true">
+      <div class="cell-interior"></div>
+      <div class="bilayer"></div>
+      <div class="compartment extracellular">Outside the neuron</div>
+      <div class="compartment intracellular">Inside · cytoplasm</div>
+      <div class="ion-lane na-lane">
+        <div class="channel-name">Sodium leak</div>
+        <div class="flow-guide"></div>
+        <div class="pore"></div>
+        <div class="flow-direction">↓</div>
+        <span class="ion">Na⁺</span><span class="ion">Na⁺</span><span class="ion">Na⁺</span>
+      </div>
+      <div class="ion-lane k-lane">
+        <div class="channel-name">Potassium leak</div>
+        <div class="flow-guide"></div>
+        <div class="pore"></div>
+        <div class="flow-direction">↑</div>
+        <span class="ion">K⁺</span><span class="ion">K⁺</span><span class="ion">K⁺</span>
+      </div>
+    </div>
+    <figcaption class="caption">Na⁺ enters the neuron and K⁺ leaves. Faster crossings show a larger current. At steady voltage, sodium entry and potassium exit continue at equal rates.</figcaption>
+  </figure>
+
+  <div class="readouts">
+    <section class="card" aria-labelledby="voltage-heading">
+      <h2 id="voltage-heading">Membrane potential</h2>
+      <p class="voltage-readout"><b id="voltage" style="font-weight:inherit">−70.0</b> <span>mV</span></p>
+      <div class="axis" aria-hidden="true"><i id="marker"></i></div>
+      <div class="axis-values">
+        <span><b>−95 mV</b><br>K⁺ equilibrium</span>
+        <span><b>+61 mV</b><br>Na⁺ equilibrium</span>
+      </div>
+      <p class="caption">Fixed ion concentrations keep both equilibrium potentials fixed.</p>
+    </section>
+    <section class="card" aria-labelledby="current-heading">
+      <h2 id="current-heading">Leak currents</h2>
+      <div class="current sodium">
+        <div class="current-row"><strong>Na⁺ · Sodium</strong><span id="sodium-current">100.0% inward</span></div>
+        <div class="track" aria-hidden="true"><div class="arrow" id="sodium-arrow"></div></div>
+      </div>
+      <div class="current potassium">
+        <div class="current-row"><strong>K⁺ · Potassium</strong><span id="potassium-current">100.0% outward</span></div>
+        <div class="track" aria-hidden="true"><div class="arrow" id="potassium-arrow"></div></div>
+      </div>
+      <p class="caption">Each current is shown relative to the magnitude of one baseline leak current.</p>
+      <p class="net" id="net">Net leak current · 0.0%</p>
+    </section>
+  </div>
+  </div>
+
+  <section class="observation" role="status" aria-atomic="true">
+    <h2 id="stage">Baseline · Currents balance at −70.0 mV</h2>
+    <p id="explain">Sodium enters and potassium leaves at equal rates of positive charge. The voltage stays steady.</p>
+  </section>
+
+  <section class="card comparison" aria-labelledby="trial-heading">
+    <h2 id="trial-heading">Compare the readings</h2>
+    <table aria-labelledby="trial-heading">
+      <thead>
+        <tr><th scope="col">Stage</th><th scope="col">Voltage</th><th scope="col">Na⁺ inward <small>% of baseline</small></th><th scope="col">K⁺ outward <small>% of baseline</small></th></tr>
+      </thead>
+      <tbody>
+        <tr><th scope="row">Baseline · 1.00×</th><td data-result>−70.0 mV</td><td>100.0%</td><td>100.0%</td></tr>
+        <tr id="immediate-row"><th scope="row">Immediately after <small id="trial-level"></small></th><td data-result>—</td><td>—</td><td>—</td></tr>
+        <tr id="steady-row"><th scope="row">Steady state</th><td data-result>—</td><td>—</td><td>—</td></tr>
+      </tbody>
+    </table>
+  </section>
+  <details>
+    <summary>How the model works</summary>
+    <p>Each leak current depends on its conductance and its electrical driving force, the difference between membrane potential and that ion’s equilibrium potential. Net inward positive charge depolarises the membrane. Net outward positive charge hyperpolarises it.</p>
+    <p>At baseline, potassium conductance is 5.24 times the sodium conductance. That pulls the steady voltage closer to the potassium equilibrium potential. At −70 mV, sodium has a larger driving force (131 mV versus 25 mV for potassium), which offsets its lower conductance.</p>
+    <p>This passive two-ion model holds ion concentrations and potassium conductance fixed. In a neuron, the sodium–potassium pump helps maintain those gradients over time. The model leaves out pump current and voltage-gated channels.</p>
+    <p>Playback uses a deliberately slowed exponential approach and snaps to the exact steady value at the end. The display time has no physiological units. The conductance and driving force formulation follows <a href="https://pmc.ncbi.nlm.nih.gov/articles/PMC1392413/">Hodgkin and Huxley (1952)</a>.</p>
+  </details>
+</main>
+
+<script>
+'use strict';
+
+const get = id => document.getElementById(id);
+const slider = get('leak');
+const play = get('play');
+const steady = get('steady');
+const resting = -70;
+const potassiumEquilibrium = -95;
+const sodiumEquilibrium = 61;
+// Conductances are relative to the fixed potassium conductance, which is 1.
+const baselineCurrent = resting - potassiumEquilibrium;
+const baselineSodiumConductance = baselineCurrent / (sodiumEquilibrium - resting);
+const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
+const cellScene = get('cell-scene');
+const pauseIons = get('pause-ions');
+const sodiumMotion = cellScene.querySelector('.na-lane').getAnimations({ subtree: true });
+const potassiumMotion = cellScene.querySelector('.k-lane').getAnimations({ subtree: true });
+const duration = 3800;
+const baseTimeConstant = 680;
+const arrowsFullScale = 200;
+
+let voltage = resting;
+let startVoltage = resting;
+let target = resting;
+let sodiumConductance = baselineSodiumConductance;
+let phase = 'baseline';
+let elapsed = 0;
+let lastFrame = null;
+let frame = null;
+let lastSodiumRate = 1;
+let lastPotassiumRate = 1;
+
+function syncIonMotion(inward, outward) {
+  // Drive the CSS timelines smoothly from the same currents as the readouts.
+  // A 1% step avoids rescheduling the timelines for imperceptible changes.
+  const sodiumRate = Math.round(inward) / 100;
+  const potassiumRate = Math.round(outward) / 100;
+  if (sodiumRate !== lastSodiumRate) {
+    sodiumMotion.forEach(animation => animation.updatePlaybackRate(sodiumRate));
+    lastSodiumRate = sodiumRate;
+  }
+  if (potassiumRate !== lastPotassiumRate) {
+    potassiumMotion.forEach(animation => animation.updatePlaybackRate(potassiumRate));
+    lastPotassiumRate = potassiumRate;
+  }
+}
+
+function syncIonPause() {
+  cellScene.toggleAttribute('data-paused', phase === 'paused' || pauseIons.getAttribute('aria-pressed') === 'true');
+}
+
+pauseIons.addEventListener('click', () => {
+  pauseIons.setAttribute('aria-pressed', pauseIons.getAttribute('aria-pressed') === 'false');
+  syncIonPause();
+});
+
+function signedNumber(value) {
+  return value.toFixed(1).replace('-', '−');
+}
+
+function relativeCurrents(atVoltage) {
+  return {
+    inward: 100 * sodiumConductance * (sodiumEquilibrium - atVoltage) / baselineCurrent,
+    outward: 100 * (atVoltage - potassiumEquilibrium) / baselineCurrent
+  };
+}
+
+function writeReading(row, atVoltage) {
+  const cells = get(row).querySelectorAll('td');
+  const values = atVoltage === undefined
+    ? ['—', '—', '—']
+    : readingValues(atVoltage);
+  cells.forEach((cell, index) => { cell.textContent = values[index]; });
+}
+function readingValues(atVoltage) {
+  const { inward, outward } = relativeCurrents(atVoltage);
+  return [signedNumber(atVoltage) + ' mV', inward.toFixed(1) + '%', outward.toFixed(1) + '%'];
+}
+function render() {
+  const { inward, outward } = relativeCurrents(voltage);
+  syncIonMotion(inward, outward);
+  const net = inward - outward;
+  const netDirection = net > 0 ? ' inward' : ' outward';
+  const netLabel = Math.abs(net) < 0.05 ? '0.0%' : Math.abs(net).toFixed(1) + '%' + netDirection;
+
+  get('voltage').textContent = signedNumber(voltage);
+  get('marker').style.left = 100 * (voltage - potassiumEquilibrium) / (sodiumEquilibrium - potassiumEquilibrium) + '%';
+  get('sodium-current').textContent = inward.toFixed(1) + '% inward';
+  get('potassium-current').textContent = outward.toFixed(1) + '% outward';
+  get('sodium-arrow').style.width = 100 * inward / arrowsFullScale + '%';
+  get('potassium-arrow').style.width = 100 * outward / arrowsFullScale + '%';
+  get('net').textContent = 'Net leak current · ' + netLabel;
+}
+
+function showPhase(nextPhase, title, explanation) {
+  phase = nextPhase;
+  syncIonPause();
+  if (get('stage').textContent !== title) get('stage').textContent = title;
+  if (get('explain').textContent !== explanation) get('explain').textContent = explanation;
+  play.disabled = phase === 'baseline' || phase === 'steady';
+  steady.disabled = play.disabled;
+  play.textContent = {
+    playing: 'Pause response',
+    paused: 'Resume response'
+  }[phase] ?? 'Play voltage response';
+}
+
+function stopPlayback() {
+  if (frame !== null) cancelAnimationFrame(frame);
+  frame = null;
+  lastFrame = null;
+}
+
+function settle() {
+  stopPlayback();
+  voltage = target;
+  writeReading('steady-row', voltage);
+  render();
+  showPhase('steady', 'Steady state · Currents balance at ' + signedNumber(voltage) + ' mV',
+    'Sodium still enters and potassium still leaves. The equal currents sum to zero, so the voltage holds here.');
+}
+
+function tick(now) {
+  if (lastFrame !== null) elapsed += Math.min(50, now - lastFrame);
+  lastFrame = now;
+  if (elapsed >= duration) {
+    settle();
+    return;
+  }
+  const timeConstant = baseTimeConstant * (1 + baselineSodiumConductance) / (1 + sodiumConductance);
+  voltage = target + (startVoltage - target) * Math.exp(-elapsed / timeConstant);
+  render();
+  frame = requestAnimationFrame(tick);
+}
+
+function updateLevel() {
+  const level = Number(slider.value).toFixed(2);
+  slider.setAttribute('aria-valuetext', level + ' times baseline');
+  get('level').textContent = level + '× baseline';
+}
+
+slider.addEventListener('input', () => {
+  stopPlayback();
+  elapsed = 0;
+  startVoltage = voltage;
+  sodiumConductance = baselineSodiumConductance * Number(slider.value);
+  target = (potassiumEquilibrium + sodiumConductance * sodiumEquilibrium) / (1 + sodiumConductance);
+  updateLevel();
+  get('trial-level').textContent = get('level').textContent;
+  writeReading('immediate-row', voltage);
+  writeReading('steady-row');
+  if (Math.abs(target - voltage) < 0.000001) {
+    settle();
+    return;
+  }
+  render();
+  const larger = target > voltage ? 'Inward sodium current is larger.' : 'Outward potassium current is larger.';
+  showPhase('ready', 'Immediately after the change', larger + ' The display holds voltage at ' +
+    signedNumber(voltage) + ' mV so you can compare the currents before starting the response.');
+});
+
+play.addEventListener('click', () => {
+  if (phase === 'playing') {
+    stopPlayback();
+    showPhase('paused', 'Response paused at ' + signedNumber(voltage) + ' mV', 'Resume to see how the currents approach balance.');
+    return;
+  }
+  if (reducedMotion.matches) {
+    settle();
+    return;
+  }
+  if (target > startVoltage) {
+    showPhase('playing', 'The membrane depolarises', 'As voltage rises, sodium’s inward driving force weakens and potassium’s outward driving force strengthens.');
+  } else {
+    showPhase('playing', 'The membrane hyperpolarises', 'As voltage falls, sodium’s inward driving force strengthens and potassium’s outward driving force weakens.');
+  }
+  frame = requestAnimationFrame(tick);
+});
+
+steady.addEventListener('click', settle);
+get('reset').addEventListener('click', () => {
+  stopPlayback();
+  slider.value = '1';
+  sodiumConductance = baselineSodiumConductance;
+  voltage = resting;
+  target = resting;
+  get('trial-level').textContent = '';
+  writeReading('immediate-row');
+  writeReading('steady-row');
+  updateLevel();
+  render();
+  showPhase('baseline', 'Baseline · Currents balance at −70.0 mV',
+    'Sodium enters and potassium leaves at equal rates of positive charge. The voltage stays steady.');
+});
+
+render();
+</script>
+</body>
+</html>
